@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+  <style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  .quiz-wrap { padding: 1.5rem 1rem 3rem; max-width: 680px; margin: 0 auto; }
+  .header { margin-bottom: 2rem; text-align: center; }
+  .header h1 { font-size: 26px; font-weight: 500; color: var(--color-text-primary); }
+  .header p { font-size: 16px; color: var(--color-text-secondary); margin-top: 6px; }
+  .progress-bar { height: 6px; background: var(--color-border-tertiary); border-radius: 3px; margin-top: 18px; }
+  .progress-fill { height: 6px; background: #7F77DD; border-radius: 3px; transition: width 0.4s; }
+  .score-bar { display: flex; gap: 12px; margin-top: 14px; justify-content: center; }
+  .score-pill { font-size: 14px; padding: 4px 14px; border-radius: 20px; font-weight: 500; }
+  .score-correct { background: #d4edda; color: #1a6b30; }
+  .score-wrong { background: #f8d7da; color: #8b1a1a; }
+  .score-remain { background: var(--color-background-secondary); color: var(--color-text-secondary); }
+  .question-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1.75rem; margin-bottom: 1.25rem; }
+  .q-header { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 1.25rem; }
+  .q-num { font-size: 15px; font-weight: 500; color: var(--color-text-secondary); white-space: nowrap; margin-top: 2px; }
+  .q-text { font-size: 18px; color: var(--color-text-primary); line-height: 1.55; }
+  .q-code { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px 14px; font-family: var(--font-mono); font-size: 13px; color: var(--color-text-primary); margin: 10px 0 14px; overflow-x: auto; white-space: pre; line-height: 1.7; }
+  .options { display: flex; flex-direction: column; gap: 8px; }
+  .opt { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); cursor: pointer; transition: background 0.15s, border-color 0.15s; font-size: 17px; color: var(--color-text-primary); user-select: none; }
+  .opt:hover:not(.locked) { background: var(--color-background-secondary); border-color: var(--color-border-secondary); }
+  .opt.correct { background: #d4edda; border-color: #3a9e5f; color: #1a5c2a; font-weight: 500; }
+  .opt.wrong { background: #f8d7da; border-color: #d9534f; color: #7a1a1a; font-weight: 500; }
+  .opt.reveal { background: #d4edda; border-color: #3a9e5f; color: #1a5c2a; opacity: 0.75; }
+  .opt-icon { font-size: 18px; width: 22px; flex-shrink: 0; text-align: center; }
+  .explanation { margin-top: 14px; padding: 12px 16px; border-left: 4px solid #7F77DD; background: var(--color-background-secondary); border-radius: 0 var(--border-radius-md) var(--border-radius-md) 0; font-size: 15px; color: var(--color-text-secondary); line-height: 1.7; display: none; }
+  .explanation.show { display: block; }
+  .result-banner { text-align: center; padding: 2.5rem 1.5rem; background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); margin-top: 1.25rem; display: none; }
+  .result-banner h2 { font-size: 26px; font-weight: 500; margin-bottom: 10px; }
+  .result-banner p { color: var(--color-text-secondary); font-size: 17px; }
+  .restart-btn { margin-top: 1.75rem; padding: 12px 32px; border: 1.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: transparent; color: var(--color-text-primary); cursor: pointer; font-size: 16px; }
+  .restart-btn:hover { background: var(--color-background-secondary); }
+  </style>
+</head>
+<body> 
+
+<div class="quiz-wrap">
+  <div class="header">
+    <h1>Webfejlesztés — 2022. május 17.</h1>
+    <p>Válassz egy lehetőséget — a program azonnal jelzi a helyes választ.</p>
+    <div class="progress-bar"><div class="progress-fill" id="prog" style="width:0%"></div></div>
+    <div class="score-bar">
+      <span class="score-pill score-correct" id="sc-ok">0 helyes</span>
+      <span class="score-pill score-wrong" id="sc-no">0 helytelen</span>
+      <span class="score-pill score-remain" id="sc-rem">20 maradt</span>
+    </div>
+  </div>
+  <div id="qlist"></div>
+  <div class="result-banner" id="result-banner">
+    <h2 id="result-title"></h2>
+    <p id="result-sub"></p>
+    <button class="restart-btn" onclick="restart()">Újrakezdés</button>
+  </div>
+</div>
+
+<script>
+  
+
+const qs = [
+  {
+    q: "1. Melyik kulcsszó hiányzik a kérdőjelek (????) helyén? A kulcsszó C# és Java nyelven is azonos.",
+    code: "// C#\nusing System;\n???? IPrint\n{\n    void print(string data);\n}\n\n// Java\nimport java.time.LocalTime;\n???? IPrint\n{\n    public void print(String data);\n}",
+    opts: ["object", "interface", "function", "class"],
+    ans: 1,
+    exp: "A helyes válasz az 'interface'. Mindkét nyelvben az interface kulcsszóval definiálunk olyan típust, amely csak metódus-aláírásokat tartalmaz (implementáció nélkül). Az 'object' az ősosztály, a 'class' konkrét osztályt definiál, a 'function' pedig JavaScript-ben használatos kulcsszó."
+  },
+  {
+    q: "2. Melyik fogalom illik az alábbi definícióba adatbazis-kezelés témakörben?\nA(z) ???? egyedek egy halmazát definiálja, melyek azonos tulajdonságokkal rendelkeznek.",
+    opts: ["Kapcsolattípus", "Tulajdonságtípus", "Egyedtípus", "Kapcsolat"],
+    ans: 2,
+    exp: "Az 'Egyedtípus' a helyes válasz, mivel ez határozza meg a közös tulajdonságokkal rendelkező konkrét egyedek halmazát (pl. 'Hallgatók'). A kapcsolattípus az egyedek közti viszonyt, a tulajdonságtípus pedig az egyes jellemzőket (pl. név, kor) jelöli."
+  },
+  {
+    q: "3. A szoftverfejlesztés életciklusa alapján melyik fázis illik a kérdőjelek (????) helyére?",
+    code: "Új igény -> Igények elemzése -> Rendszerjavaslat -> Specifikáció -> Tervezés -> Implementáció -> ???? -> Átadás -> Üzemeltetés",
+    opts: ["Rendszeres mentés", "Felhasználói dokumentáció", "Szerződéskötés", "Tesztelés"],
+    ans: 3,
+    exp: "Az implementáció (kódolás) után a 'Tesztelés' fázisa következik, ahol ellenőrizzük, hogy a rendszer megfelel-e a specifikációnak. A dokumentáció készítése folyamatos, a mentés az üzemeltetés része, a szerződéskötés pedig a folyamat elején történik."
+  },
+  {
+    q: "4. Az alábbi JavaScript kódrészlet nem felel meg a tiszta kód alapelveinek. Melyik alternatíva a legjobb választás a kód kijavítására?",
+    code: "const yyyymmdstr = moment().format(\"YYYY/MM/DD\") ;",
+    opts: [
+      "const dt_Now = moment().format(\"YYYY/MM/DD\");",
+      "const d = moment().format(\"YYYY/MM/DD\") ;",
+      "const time = moment().format(\"YYYY/MM/DD\");",
+      "const currentDate = moment().format(\"YYYY/MM/DD\");"
+    ],
+    ans: 3,
+    exp: "A 'currentDate' a legjobb választás, mert beszédes és pontos. A 'd' és 'time' túl rövid vagy pontatlan, a 'dt_Now' pedig technikai rövidítést tartalmaz, ami kerülendő a tiszta kód alapelvei szerint."
+  },
+  {
+    q: "5. Melyik nem HTTP protokoll metódus?",
+    opts: ["PUT", "POST", "FOOT", "OPTIONS"],
+    ans: 2,
+    exp: "A 'FOOT' nem létező HTTP metódus. A 'PUT' frissítésre, a 'POST' adatbeküldésre, az 'OPTIONS' pedig a szerver képességeinek lekérdezésére szolgál."
+  },
+  {
+    q: "6. Melyik HTML5 elem (tag) segítségével lehet sorszámozott listát létrehozni?",
+    opts: ["<il>", "<cl>", "<ul>", "<ol>"],
+    ans: 3,
+    exp: "Az ol (Ordered List) hoz létre sorszámozott (1., 2., 3.) listát. Az ul (Unordered List) bullet-pontos felsorolást készít, az il és cl pedig nem érvényes HTML tag-ek."
+  },
+  {
+    q: "7. Mit ír ki a képernyőre az alábbi Node.js kódrészlet?",
+    code: "const get_students = (obj) => {\n    if (typeof obj !== 'object' || obj === null ) {\n        return false;\n    }\n    return obj.students;\n}\nlet obj = new Object();\nobj.students = ['Kalle', 'Ross', 'Felipe'];\nconsole.log(get_students(null));",
+    opts: ["false", "hibaüzenetet kapunk", "true", "null"],
+    ans: 0,
+    exp: "A kód 'false'-t ad vissza, mert a függvény elején az 'obj === null' feltétel teljesül, így a függvény azonnal visszatér a false értékkel, még mielőtt megpróbálná elérni a students tulajdonságot."
+  },
+  {
+    q: "8. Az alábbi kódrészlet alapján melyik állítás hamis a Vue.js JavaScriptes könyvtárral kapcsolatban?",
+    code: "<div id='app'>\n  <p>{{ title }}</p>\n</div>\n<scrip>\n  var vm = new Vue({\n    'el': '#app',\n    'data' : {\n      'title': 'Hello World!'\n    }\n  });\n </scrip>",
+    opts: [
+      "Mustache technológiát használ a CSS kiváltására.",
+      "Objektumorientált technológiát alkalmaz.",
+      "Képes JSON adatszerkezettel dolgozni.",
+      "CSS szelektort használ a DOM elemeinek eléréséhez"
+    ],
+    ans: 0,
+    exp: "Hamis az állítás, hogy a Mustache a CSS-t váltaná ki. A Mustache technológia ({{ }}) az adatkötésre (data binding) szolgál, hogy adatokat jelenítsünk meg a HTML-ben, a CSS-hez nincs köze."
+  },
+  {
+    q: "9. Igaz-e az állítás?\nA Drupal egy ingyenes, nyílt forráskódú tartalomkezelő rendszer.",
+    opts: [
+      "Igaz",
+      "Hamis, mert nem tartalomkezelő rendszer.",
+      "Hamis, mert nem ingyenes.",
+      "Hamis, mert nem nyílt forráskódú."
+    ],
+    ans: 0,
+    exp: "Az állítás igaz. A Drupal a PHP alapú CMS-ek (Content Management System) egyik legismertebb, szabadon felhasználható és módosítható képviselője."
+  },
+  {
+    q: "10. Mi a neve az alábbi JavaScript kódrészlet első sorában lévő technikának?",
+    code: "const x = (x, y) => x * y;\nconsole.log(x(5,5));",
+    opts: ["Elsődleges függvény", "Makró függvény", "Másodlagos függvény", "Nyílfüggvény (arrow function)"],
+    ans: 3,
+    exp: "Ez a 'nyílfüggvény' (arrow function), az ES6-ban bevezetett rövidített szintaxis. A többi felsorolt név nem szabványos JavaScript elnevezés erre a szerkezetre."
+  },
+  {
+    q: "11. Melyik állítás nem igaz a csoportmunkaszoftverek esetén?",
+    opts: [
+      "Új munkatárs esetén meggyorsítja a beilleszkedést.",
+      "Akár évekre visszamenőleg hozzáférhetünk a dokumentumainkhoz.",
+      "Folyamatos e-mail-kommunikációval jár együtt.",
+      "Eszközfüggetlen használat jellemző rájuk."
+    ],
+    ans: 2,
+    exp: "A csoportmunkaszoftverek (pl. Slack, Teams) pont az e-mail-kommunikáció csökkentésére és kiváltására törekszenek a belső csevegés és fájlmegosztás révén, tehát nem járnak együtt 'folyamatos e-mail-ezéssel'."
+  },
+  {
+    q: "12. Melyik technológia alkalmas natív alkalmazásfejlesztés megvalósítására Android operációs rendszer alatt?",
+    opts: ["Ionic + Angular.JS", "Xcode + Objective-C", "Kotlin Multiplatform Mobile", "React Native + Swift"],
+    ans: 2,
+    exp: "A Kotlin (és így a Kotlin Multiplatform is) natív Android fejlesztésre használható. Az Xcode/Swift kizárólag iOS (Apple), az Ionic és React Native pedig hibrid/keresztplatformos megoldások."
+  },
+  {
+    q: "13. Jelölje meg a szoftverfejlesztésnél használt eszközök és az általuk nyújtott legfontosabb szolgáltatások helyes párosítását!",
+    code: "A. Trello - B. Slack - C. Google Drive - D. Git\n1. felhőtárhely - 2. projektmenedzsment - 3. verziókezelés - 4. azonnali üzenetküldő",
+    opts: ["A-3, B-4, C-2, D-1.", "A-2, B-4, C-1, D-3.", "A-4, B-2, C-3, D-1.", "A-4, B-2, C-1, D-3."],
+    ans: 1,
+    exp: "Trello = Projektmenedzsment (2), Slack = Üzenetküldő (4), Google Drive = Felhőtárhely (1), Git = Verziókezelés (3). Ez a párosítás adja ki az A-2, B-4, C-1, D-3 sorrendet."
+  },
+  {
+    q: "14. Mekkora lesz az alábbi doboz modell alapján az elem szélessége?",  
+    img: "14.png", 
+    opts: ["170", "150", "100", "140"],
+    ans: 1,
+    exp: "Az elem szélességét a tartalom (100) + belső margó (2x20) + keret (2x5) adja össze. 100 + 40 + 10 = 150. A külső margó (margin: 10) nem része az elem saját szélességének."
+  },
+  {
+    q: "15. Mi jellemzi az alábbi kódrészletben a dog azonosítójú változót?",
+    code: "public class Dog {\n    String name;\n    int age;\n}\nDog dog = new Dog();",
+    opts: ["Statikus osztály", "Statikus objektum", "Dinamikus osztály", "Dinamikus objektum"],
+    ans: 3,
+    exp: "A 'dog' egy dinamikus objektum, mert a 'new' kulcsszóval hoztuk létre futási időben a memóriában (a heap-en). Az osztály maga nem statikus, és a változó sem 'static' kulcsszóval lett deklarálva."
+  },
+  {
+    q: "16. Az alábbi JavaScript kódrészletben mit kell írni a kérdőjelek (????) helyére, hogy az obj objektumra kattintva lefusson a ClickMe függvény?",
+    code: "obj.addEventListener('????', ClickMe, false);",
+    opts: ["onClick", "event", "function", "click"],
+    ans: 3,
+    exp: "Az addEventListener metódusnak az esemény nevét kell átadni, ami jelen esetben a 'click'. Az 'onClick' a HTML attribútum neve, itt csak a tiszta eseménynév szükséges."
+  },
+  {
+    q: "17. Mit ír ki utolsóként az alábbi JavaScript kódrészlet?",
+    code: "for (i = 10; i < 20; i++) {\n    if (i % 2) {\n        console.log(i);\n    }\n}",
+    opts: ["Szintaktikai hiba miatt nem fut le.", "18", "19", "20"],
+    ans: 2,
+    exp: "A ciklus 19-ig fut. Az 'i % 2' feltétel akkor igaz, ha az i páratlan (maradék 1). Az utolsó páratlan szám a 20-as határ előtt a 19, tehát ez lesz az utolsó kiírt érték."
+  },
+  {
+    q: "18. Melyik forráskód és állítás eredményez tisztább kódot, és miért?",
+    opts: [
+      "if (student.classes.length < 7) { } - Nincsenek felesleges konstansok.",
+      "if (student.classes.length < 7) { } - Mert így rövidebb a kód.",
+      "if (student.classes.length < MAX_CLASSES_PER_STUDENT) { } - Ajánlott kereshető, nevesített konstansokkal dolgozni.",
+      "if (student.classes.length < MAX_CLASSES_PER_STUDENT) { } - Megvalósítja a DRY technikát."
+    ],
+    ans: 2,
+    exp: "A nevesített konstansok (MAX_CLASSES_PER_STUDENT) használata tisztább, mert megmagyarázza a szám jelentését ('magic number' elkerülése) és könnyebben kereshető/módosítható a kódban."
+  },
+  {
+    q: "19. Mi lesz a lekérdezés eredménye az alábbi SQL utasítás futtatása után?",
+    code: "SELECT gyártó FROM top11gumis WHERE ország LIKE '%ország' ORDER BY ország DESC",
+    img: "19.png",
+    opts: ["Üres táblázat", "Pirelli", "Michelin", "Continental"],
+    ans: 1,
+    exp: "A feltétel azokra az országokra szűr, amik 'ország'-ra végződnek (Franciaország, Olaszország, Németország). A DESC (csökkenő) sorrend miatt az ABC végén lévő 'Olaszország' lesz az első, így az ottani gyártó, a 'Pirelli' kerül a lista elejére."
+  },
+  {
+    q: "20. A tesztlefedettséget mutató diagram alapján mit lehet elmondani a satírozott területről?",
+    img: "20.png",
+    opts: ["Túltesztelt terület", "Teszteletlen terület", "Tesztelési lyuk", "Jól automatizálható"],
+    ans: 0,
+    exp: "A satírozott rész ott található, ahol több tesztkör (sárga körök) is lefedi ugyanazt az alkalmazásrészt (kék terület). Ez túltesztelést jelent, ami redundáns tesztelési munkát jelez."
+  }
+];
+
+let answered = new Array(qs.length).fill(false);
+let correct = 0, wrong = 0;
+
+function updateScore() {
+  const rem = qs.length - correct - wrong;
+  document.getElementById('sc-ok').textContent = correct + ' helyes';
+  document.getElementById('sc-no').textContent = wrong + ' helytelen';
+  document.getElementById('sc-rem').textContent = rem + ' maradt';
+  document.getElementById('prog').style.width = ((correct+wrong)/qs.length*100) + '%';
+  if (correct + wrong === qs.length) {
+    const banner = document.getElementById('result-banner');
+    banner.style.display = 'block';
+    const pct = Math.round(correct/qs.length*100);
+    let title, sub;
+    if (pct >= 90) { title = '🎉 Kiváló! ' + correct + '/20'; sub = 'Szinte tökéletes eredmény!'; }
+    else if (pct >= 70) { title = '👍 Jó munka! ' + correct + '/20'; sub = 'Szilárd tudás, de van még hova fejlődni.'; }
+    else if (pct >= 50) { title = '😊 Megfelelt: ' + correct + '/20'; sub = 'Az alapok megvannak, de érdemes átismételni.'; }
+    else { title = '📚 ' + correct + '/20 — Tanulj még!'; sub = 'Nézd át a magyarázatokat és próbáld újra.'; }
+    document.getElementById('result-title').textContent = title;
+    document.getElementById('result-sub').textContent = sub;
+    banner.scrollIntoView({behavior:'smooth', block:'center'});
+  }
+}
+
+function render() {
+  const list = document.getElementById('qlist');
+  list.innerHTML = '';
+  qs.forEach((q, qi) => {
+    const card = document.createElement('div');
+    card.className = 'question-card';
+    let codeHtml = q.code ? `<div class="q-code">${q.code.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>` : '';
+    card.innerHTML = `
+      <div class="q-header">
+        <span class="q-num">${qi+1}.</span>
+        <span class="q-text">${q.q.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</span>     
+      </div>
+      <img src=${q.img ? q.img : ""}>
+      ${codeHtml}
+      <div class="options" id="opts-${qi}"></div>
+      <div class="explanation" id="exp-${qi}">${q.exp}</div>
+    `;
+    list.appendChild(card);
+    const optsDiv = card.querySelector('#opts-'+qi);
+    q.opts.forEach((opt, oi) => {
+      const btn = document.createElement('div');
+      btn.className = 'opt';
+      btn.innerHTML = `<span class="opt-icon" id="icon-${qi}-${oi}">○</span><span>${opt.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</span>`;
+      btn.onclick = () => pick(qi, oi);
+      optsDiv.appendChild(btn);
+    });
+  });
+}
+
+function pick(qi, oi) {
+  if (answered[qi]) return;
+  answered[qi] = true;
+  const q = qs[qi];
+  const optsDiv = document.getElementById('opts-'+qi);
+  const opts = optsDiv.querySelectorAll('.opt');
+  opts.forEach(o => o.classList.add('locked'));
+  const chosen = opts[oi];
+  const correctOpt = opts[q.ans];
+  if (oi === q.ans) {
+    chosen.classList.add('correct');
+    chosen.querySelector('.opt-icon').textContent = '✓';
+    correct++;
+  } else {
+    chosen.classList.add('wrong');
+    chosen.querySelector('.opt-icon').textContent = '✗';
+    correctOpt.classList.add('reveal');
+    correctOpt.querySelector('.opt-icon').textContent = '✓';
+    wrong++;
+  }
+  document.getElementById('exp-'+qi).classList.add('show');
+  updateScore();
+}
+
+function restart() {
+  answered = new Array(qs.length).fill(false);
+  correct = 0; wrong = 0;
+  document.getElementById('result-banner').style.display = 'none';
+  updateScore();
+  render();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+render();
+updateScore();
+
+</script>
+</body>
+</html>
